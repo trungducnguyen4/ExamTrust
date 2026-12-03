@@ -230,12 +230,12 @@ function RecentExamsSkeleton() {
       {[1, 2, 3].map((i) => (
         <div
           key={i}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-border/50 p-4"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl border border-border/50 p-4"
         >
-          <div className="space-y-2">
+          <div className="space-y-2 flex-1 min-w-0">
             <div className="flex items-center gap-2.5">
               <Skeleton className="h-5 w-44" />
-              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full shrink-0" />
             </div>
             <div className="flex items-center gap-3">
               <Skeleton className="h-4 w-20" />
@@ -243,7 +243,7 @@ function RecentExamsSkeleton() {
               <Skeleton className="h-4 w-14" />
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <Skeleton className="h-8 w-24 rounded-xl" />
           </div>
         </div>
@@ -446,27 +446,27 @@ export default function LecturerDashboard() {
                         ? "Giám sát"
                         : shouldShowResults
                           ? "Xem kết quả"
-                          : "Xem trước và chỉnh sửa";
+                          : "Xem trước & sửa";
                       const actionHref = shouldMonitor
                         ? `/lecturer/exam/${exam.id}/monitor`
                         : shouldShowResults
                           ? `/lecturer/exam/${exam.id}/results`
                           : `/lecturer/exam/${exam.id}/preview`;
+                      const hasExtraInfo =
+                        exam.status === "COMPLETED" ||
+                        Boolean(isScheduled && exam.status === "PUBLISHED" && exam.startTime);
+
                       return (
                         <div
                           key={exam.id}
-                          className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-border/50 p-4 hover:bg-secondary/50 hover:border-primary/10 transition-all duration-200 animate-fade-in opacity-0 stagger-${i + 1}`}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl border border-border/50 p-4 hover:bg-secondary/50 hover:border-primary/10 transition-all duration-200 animate-fade-in opacity-0 stagger-${i + 1}`}
                         >
-                          <div className="min-w-0 space-y-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              {/* flex-1 (not just min-w-0) so the title always
-                                  claims the same available width regardless of
-                                  its own text length — otherwise a short title
-                                  left the badge sitting right next to it while
-                                  a long one pushed its badge much further
-                                  right, so the badges never lined up as a
-                                  column down the list. */}
-                              <h4 className="min-w-0 flex-1 truncate font-semibold leading-5 text-foreground">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <h4
+                                className="min-w-0 truncate font-semibold leading-5 text-foreground"
+                                title={exam.title}
+                              >
                                 {exam.title}
                               </h4>
                               {exam.status === "ARCHIVED" ? (
@@ -484,48 +484,44 @@ export default function LecturerDashboard() {
                               )}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                              <span className="font-medium">
+                              <span className="font-medium whitespace-nowrap shrink-0">
                                 {exam.course?.code}
                               </span>
-                              <span className="flex items-center gap-1 whitespace-nowrap">
+                              <span className="flex items-center gap-1 whitespace-nowrap shrink-0">
                                 <BookOpen className="h-3.5 w-3.5" />
                                 {questionCount} câu hỏi
                               </span>
-                              <span className="flex items-center gap-1 whitespace-nowrap">
+                              <span className="flex items-center gap-1 whitespace-nowrap shrink-0">
                                 <Clock className="h-3.5 w-3.5" />
                                 {exam.duration} phút
                               </span>
                             </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-3">
-                            {/* Fixed-width slot (shown or not) so the action
-                                button lines up at the same x-position across
-                                every row, regardless of which exam has extra
-                                info to show — previously an inconsistent
-                                mix of widths per row made the whole list look
-                                misaligned/messy. */}
-                            <div className="w-20 shrink-0 text-right">
-                              {exam.status === "COMPLETED" ? (
-                                <>
-                                  <p className="text-lg font-bold text-foreground">
-                                    {exam._count?.submissions || 0}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    Lượt nộp
-                                  </p>
-                                </>
-                              ) : isScheduled && exam.status === "PUBLISHED" && exam.startTime ? (
-                                <>
-                                  <p className="text-sm font-semibold text-foreground">
-                                    {format(new Date(exam.startTime), "MMM d")}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    Đã lên lịch
-                                  </p>
-                                </>
-                              ) : null}
-                            </div>
-                            <Button size="sm" className="min-w-28 rounded-xl" asChild>
+                          <div className="flex shrink-0 items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
+                            {hasExtraInfo && (
+                              <div className="min-w-16 shrink-0 text-right">
+                                {exam.status === "COMPLETED" ? (
+                                  <>
+                                    <p className="text-lg font-bold text-foreground">
+                                      {exam._count?.submissions || 0}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      Lượt nộp
+                                    </p>
+                                  </>
+                                ) : isScheduled && exam.status === "PUBLISHED" && exam.startTime ? (
+                                  <>
+                                    <p className="text-sm font-semibold text-foreground">
+                                      {format(new Date(exam.startTime), "MMM d")}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      Đã lên lịch
+                                    </p>
+                                  </>
+                                ) : null}
+                              </div>
+                            )}
+                            <Button size="sm" className="rounded-xl shrink-0" asChild>
                               <Link href={actionHref}>{actionLabel}</Link>
                             </Button>
                           </div>
@@ -581,11 +577,11 @@ export default function LecturerDashboard() {
                       aria-label={`Mở ngân hàng câu hỏi ${bank.courseCode}`}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="line-clamp-1 text-sm font-semibold text-foreground">
                             {bank.courseName}
                           </p>
-                          <p className="line-clamp-1 text-xs text-muted-foreground">
+                          <p className="line-clamp-1 text-xs text-muted-foreground whitespace-nowrap">
                             {bank.courseCode}
                           </p>
                         </div>

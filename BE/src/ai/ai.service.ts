@@ -1825,6 +1825,7 @@ Rules:
     const url = `${this.ollamaUrl}/api/generate`;
     const startedAt = Date.now();
     const timeoutMs = 60000;
+    this.logger.log(`[AI Provider] _callOllama: url=${url}, model=${this.ollamaModel}, timeout=${timeoutMs}ms`);
     let resp: Response;
     try {
       resp = await fetch(url, {
@@ -1846,36 +1847,20 @@ Rules:
       });
     } catch (error: any) {
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-        this.logger.error(`Ollama request timed out after ${timeoutMs}ms`);
+        this.logger.error(`[AI Provider] _callOllama: TIMEOUT after ${timeoutMs}ms, url=${url}, model=${this.ollamaModel}`);
         throw new Error(`Ollama request timed out after ${timeoutMs}ms`);
       }
-      this.logger.warn(`Ollama service unreachable at ${url} (${error.message}). Returning formatted pedagogical template.`);
-      return JSON.stringify({
-        content: "Trong lập trình hướng đối tượng (*OOP*), đặc tính nào sau đây **KHÔNG** phải là một trong bốn trụ cột cơ bản của *OOP*?",
-        type: "MULTIPLE_CHOICE",
-        explanation: "Bốn trụ cột cơ bản của lập trình hướng đối tượng (*Object-Oriented Programming - OOP*) bao gồm: *Đóng gói (Encapsulation)*, *Kế thừa (Inheritance)*, *Đa hình (Polymorphism)*, và *Trừu tượng hóa (Abstraction)*. Biên dịch (*Compilation*) là một giai đoạn dịch mã nguồn, **KHÔNG** phải là đặc tính của *OOP*.",
-        difficulty: 0.5,
-        points: 1,
-        topic: "Lập trình hướng đối tượng (OOP)",
-        learningObjective: "Phân biệt và nhận diện chính xác 4 trụ cột cơ bản của OOP.",
-        options: {
-          A: "Tính đóng gói (*Encapsulation*)",
-          B: "Tính kế thừa (*Inheritance*)",
-          C: "Tính biên dịch (*Compilation*)",
-          D: "Tính đa hình (*Polymorphism*)"
-        },
-        correctAnswer: { answer: "C" }
-      });
+      this.logger.error(`[AI Provider] _callOllama: UNREACHABLE url=${url}, model=${this.ollamaModel}, error=${error?.message || error}`);
+      throw new Error(`Không thể kết nối đến Ollama tại ${url}. Vui lòng kiểm tra Ollama đã chạy chưa.`);
     }
     if (!resp.ok) {
       const body = await resp.text();
-      throw new Error(`Ollama trả về mã lỗi ${resp.status}: ${body}`);
+      this.logger.error(`[AI Provider] _callOllama: HTTP ${resp.status} url=${url}, model=${this.ollamaModel}, body=${body.slice(0, 200)}`);
+      throw new Error(`Ollama trả về mã lỗi ${resp.status}`);
     }
-    const data: any = await resp.json();
-    this.logger.log(
-      `Ollama generation completed model=${this.ollamaModel} duration=${Date.now() - startedAt}ms`,
-    );
-    return data.response || data.choices?.[0]?.text || '';
+    const payload: any = await resp.json();
+    this.logger.log(`[AI Provider] _callOllama: SUCCESS url=${url}, model=${this.ollamaModel}, duration=${Date.now() - startedAt}ms`);
+    return String(payload.response || payload.choices?.[0]?.text || '');
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueueService } from '../queue/queue.service';
 import { AiService } from './ai.service';
@@ -29,6 +29,8 @@ interface CreateAiJobParams {
 
 @Injectable()
 export class AiJobsService {
+  private readonly logger = new Logger(AiJobsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly queueService: QueueService,
@@ -43,6 +45,8 @@ export class AiJobsService {
   }
 
   async createJob(params: CreateAiJobParams) {
+    this.logger.log(`[AI Jobs] createJob: task=${params.task}, requestedBy=${params.requestedBy}, section=${params.section}, provider=${this.aiService.getProviderStatus().provider}`);
+
     // Read from AiService (backed by Redis) rather than process.env.AI_PROVIDER
     // directly — the latter is a static boot-time value and never reflects a
     // live provider switch made via /ai-status/switch-provider, which would
@@ -70,6 +74,8 @@ export class AiJobsService {
       },
     });
 
+    this.logger.log(`[AI Jobs] createJob: DB record created id=${record.id}, status=QUEUED, provider=${provider}, model=${model}`);
+
     try {
       await this.queueService.enqueueAiGeneration({
         jobId: record.id,
@@ -81,7 +87,9 @@ export class AiJobsService {
         section,
         payload: params.payload,
       });
+      this.logger.log(`[AI Jobs] createJob: enqueued to queue successfully jobId=${record.id}`);
     } catch (error: any) {
+      this.logger.error(`[AI Jobs] createJob: enqueue FAILED jobId=${record.id}, error=${error?.message || error}`);
       const message = 'Không thể đưa yêu cầu AI vào hàng đợi. Vui lòng thử lại sau.';
       await this.prisma.aIGenerationRecord.update({
         where: { id: record.id },
@@ -94,6 +102,8 @@ export class AiJobsService {
   }
 
   async createBlockedJob(params: CreateAiJobParams & { blockedOutput: Record<string, any> }) {
+    this.logger.warn(`[AI Jobs] createBlockedJob: task=${params.task}, requestedBy=${params.requestedBy}, reason=${params.blockedOutput.reason}, offending=${params.blockedOutput.offendingKeywords?.join(', ')}`);
+
     const { provider, model } = this.aiService.getProviderStatus();
     const section = this.normalizeSection(params.section);
 
@@ -119,6 +129,7 @@ export class AiJobsService {
       },
     });
 
+    this.logger.warn(`[AI Jobs] createBlockedJob: DB record created id=${record.id}, reviewStatus=REJECTED`);
     return record;
   }
 }
