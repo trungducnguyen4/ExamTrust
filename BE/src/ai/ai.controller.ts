@@ -1,4 +1,4 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Logger, NotFoundException, Param, Post, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -19,6 +19,8 @@ import { PrismaService } from '../prisma/prisma.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('LECTURER', 'ADMIN')
 export class AiController {
+  private readonly logger = new Logger(AiController.name);
+
   constructor(
     private readonly aiJobsService: AiJobsService,
     private readonly aiService: AiService,
@@ -31,12 +33,15 @@ export class AiController {
   private async assertCourseContext(data: { courseId?: string; context?: Record<string, any> }, user: any) {
     const courseId = String(data?.courseId || data?.context?.courseId || '').trim();
     if (courseId) {
+      this.logger.log(`[AI Controller] assertCourseContext: userId=${user?.id}, role=${user?.role}, courseId=${courseId}`);
       await this.accessPolicy.assertInstructorCanAccessCourse(courseId, user);
     }
   }
 
   @Post('generate-question')
   async generateQuestion(@Body() dto: GenerateQuestionDto, @Request() req) {
+    this.logger.log(`[AI Controller] generateQuestion: userId=${req.user?.id}, role=${req.user?.role}, prompt="${dto.prompt?.substring(0, 80)}...", courseId=${dto.context?.courseId || dto.courseName || 'N/A'}`);
+
     await this.assertCourseContext(dto, req.user);
 
     // Fast-fail topic guardrail check directly at tool/controller logic layer
@@ -49,6 +54,7 @@ export class AiController {
     });
 
     if (!guardrailCheck.allowed) {
+      this.logger.warn(`[AI Controller] generateQuestion BLOCKED by guardrail: userId=${req.user?.id}, reason=${guardrailCheck.reason}, offending=${guardrailCheck.offendingKeywords.join(', ')}`);
       const blockedRecord = await this.aiJobsService.createBlockedJob({
         task: 'single-question',
         section: AISection.CONTENT,
@@ -77,6 +83,7 @@ export class AiController {
       return { jobId: blockedRecord.id, status: blockedRecord.status };
     }
 
+    this.logger.log(`[AI Controller] generateQuestion guardrail PASSED: userId=${req.user?.id}, creating job...`);
     const job = await this.aiJobsService.createJob({
       task: 'single-question',
       section: AISection.CONTENT,
@@ -92,11 +99,14 @@ export class AiController {
       requestedBy: req.user.id,
     });
 
+    this.logger.log(`[AI Controller] generateQuestion job created: jobId=${job.id}, status=${job.status}`);
     return { jobId: job.id, status: job.status };
   }
 
   @Post('generate-exam-questions')
   async generateExamQuestions(@Body() dto: GenerateExamQuestionsDto, @Request() req) {
+    this.logger.log(`[AI Controller] generateExamQuestions: userId=${req.user?.id}, role=${req.user?.role}, prompt="${dto.prompt?.substring(0, 80)}...", count=${dto.questionCount}, courseId=${dto.context?.courseId || dto.courseName || 'N/A'}`);
+
     await this.assertCourseContext(dto, req.user);
 
     // Fast-fail topic guardrail check directly at tool/controller logic layer
@@ -109,6 +119,7 @@ export class AiController {
     });
 
     if (!guardrailCheck.allowed) {
+      this.logger.warn(`[AI Controller] generateExamQuestions BLOCKED by guardrail: userId=${req.user?.id}, reason=${guardrailCheck.reason}, offending=${guardrailCheck.offendingKeywords.join(', ')}`);
       const blockedRecord = await this.aiJobsService.createBlockedJob({
         task: 'exam-questions',
         section: AISection.CONTENT,
@@ -138,6 +149,7 @@ export class AiController {
       return { jobId: blockedRecord.id, status: blockedRecord.status };
     }
 
+    this.logger.log(`[AI Controller] generateExamQuestions guardrail PASSED: userId=${req.user?.id}, creating job...`);
     const job = await this.aiJobsService.createJob({
       task: 'exam-questions',
       section: AISection.CONTENT,
@@ -154,6 +166,7 @@ export class AiController {
       requestedBy: req.user.id,
     });
 
+    this.logger.log(`[AI Controller] generateExamQuestions job created: jobId=${job.id}, status=${job.status}`);
     return { jobId: job.id, status: job.status };
   }
 

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 type AuthUser = {
@@ -8,6 +8,8 @@ type AuthUser = {
 
 @Injectable()
 export class AccessPolicyService {
+  private readonly logger = new Logger(AccessPolicyService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async assertInstructorCanAccessExam(examId: string, user: AuthUser) {
@@ -58,6 +60,9 @@ export class AccessPolicyService {
       return course;
     }
 
+    this.logger.warn(
+      `[AccessPolicy] FORBIDDEN course access: userId=${user?.id}, role=${user?.role}, courseId=${courseId}, reason=lecturerId mismatch (course.lecturerId=${course.lecturerId})`,
+    );
     throw new ForbiddenException('Bạn không có quyền truy cập khóa học này');
   }
 
