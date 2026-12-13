@@ -18,9 +18,11 @@ test.describe('Attack Squad Chaos: Double Submit Race Condition & Rapid Clicks',
 
     await page.goto('/login');
 
-    // Fill credentials
-    await page.fill('#email', '522h0001@tdtutdtu.edu.vn');
-    await page.fill('#password', '123123123Az!');
+    // Fill credentials from environment variables with synthetic fallback for E2E
+    const testEmail = process.env.E2E_STUDENT_EMAIL || 'student@example.test';
+    const testPassword = process.env.E2E_STUDENT_PASSWORD || 'e2e-synthetic-pass';
+    await page.fill('#email', testEmail);
+    await page.fill('#password', testPassword);
 
     const submitBtn = page.locator('button[type="submit"]');
     await expect(submitBtn).toBeVisible();
